@@ -11,18 +11,15 @@ package mod.gottsch.neoforge.everfurnace.core.mixin;
 
 import mod.gottsch.neoforge.everfurnace.core.furnace.IEverFurnaceBlockEntity;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.FuelValues;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
-
-import javax.annotation.Nullable;
 
 /**
  * Created by Mark Gottschling on 12/13/2024
@@ -30,18 +27,21 @@ import javax.annotation.Nullable;
 @Mixin(AbstractFurnaceBlockEntity.class)
 public interface IEverFurnaceBlockEntityMixin extends IEverFurnaceBlockEntity {
 
-    @Accessor
+    @Accessor("litTimeRemaining")
     int getLitTime();
 
-    @Accessor("litTime")
+    @Accessor("litTimeRemaining")
     public void setLitTime(int litTime);
 
-    @Accessor
+    @Accessor("litTotalTime")
     int getLitDuration();
 
-    @Accessor
+    @Accessor("litTotalTime")
+    public void setLitDuration(int litDuration);
+
+    @Accessor("cookingTimer")
     int getCookingProgress();
-    @Accessor
+    @Accessor("cookingTimer")
     public void setCookingProgress(int cookingProgress);
 
     @Accessor
@@ -55,16 +55,19 @@ public interface IEverFurnaceBlockEntityMixin extends IEverFurnaceBlockEntity {
     @Accessor
     RecipeManager.CachedCheck<SingleRecipeInput, ? extends AbstractCookingRecipe> getQuickCheck();
 
+    /** how long one {@code fuel} burns in this furnace */
     @Invoker
-    public boolean callIsLit();
+    int callGetBurnDuration(FuelValues fuelValues, ItemStack fuel);
 
+    /** whether {@code burnResult} fits in the output slot. Doesn't look at the input slot, which may be empty. */
     @Invoker
-    public static boolean callCanBurn(RegistryAccess registryAccess, @Nullable RecipeHolder<?> recipe, NonNullList<ItemStack> inventory, int maxStackSize, AbstractFurnaceBlockEntity furnace) {
+    public static boolean callCanBurn(NonNullList<ItemStack> items, int maxStackSize, ItemStack burnResult) {
         throw new AssertionError();
     }
 
+    /** moves one item of {@code input} to the output slot as {@code result}, with no checks of its own */
     @Invoker
-    public static boolean callBurn(RegistryAccess registryAccess, @Nullable RecipeHolder<?> recipe, NonNullList<ItemStack> inventory, int maxStackSize, AbstractFurnaceBlockEntity furnace) {
+    public static void callBurn(NonNullList<ItemStack> items, ItemStack input, ItemStack result) {
         throw new AssertionError();
     }
 }

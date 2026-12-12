@@ -26,7 +26,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * modEventBus.addListener(ModNetwork::onRegisterPayloads);
  * }</pre>
  *
- * <p>NeoForge 1.21.1 networking overview vs Forge 1.20.1:
+ * <p>NeoForge networking overview vs Forge 1.20.1:
  * <ul>
  *   <li>No {@code SimpleChannel} / {@code NetworkRegistry} — replaced by
  *       {@link RegisterPayloadHandlersEvent} + {@link PayloadRegistrar}.</li>
@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  *       {@code CHANNEL.send(PacketDistributor.NEAR.with(...))}.</li>
  *   <li>Handlers run on the main thread by default — no {@code enqueueWork} needed.</li>
  *   <li>Client-only handling is enforced by registering with {@code playToClient}
- *       and placing the handler class in a {@code @OnlyIn(Dist.CLIENT)} class.</li>
+ *       and reaching the client-only handler class after a dist check.</li>
  * </ul>
  *
  * @author by Mark Gottschling on 3/31/2026
@@ -55,7 +55,7 @@ public class ModNetwork {
         // Feature D / G / H — server → client catch-up effects packet.
         // Handler runs on the client main thread (NeoForge default).
         // CatchupParticlePacket::handle performs a runtime Dist check before
-        // delegating to the @OnlyIn(CLIENT) CatchupParticleHandler.
+        // delegating to the client-only CatchupParticleHandler.
         registrar.playToClient(
                 CatchupParticlePacket.TYPE,
                 CatchupParticlePacket.STREAM_CODEC,

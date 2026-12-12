@@ -1,4 +1,4 @@
-# Changelog for Neoforge EverFurnace 1.21.1
+# Changelog for Neoforge EverFurnace 26.1.2
 
 All notable changes to this project will be documented in this file.
 
@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [3.3.0] - 2026-09-25
+## [3.3.0] (Minecraft 26.1.2) - Unreleased
+
+Port of 3.3.0 from NeoForge 1.21.1 to NeoForge 26.1.2 (Java 25). Every feature,
+command and config option is the same, and furnaces from a 1.21.1 world keep
+their progress and anything they still have to report.
+
+### 📄 Changed
+
+- Runs on Minecraft 26.1.2 only, and needs NeoForge 26.1.2.130 or newer.
+- Brewing stands refuel from anything in the game's `brewing_fuel` item tag, as
+  Minecraft's own now do, instead of only blaze powder.
+- The add-on API is unchanged.
+
+### 🛠️ Fixed
+
+- Catch-up uses the burn time of the fuel waiting in the furnace, not of the fuel
+  already burning. The two differ when the fuels do, and in every furnace that was
+  lit when its world was upgraded, which could have wasted its fuel.
+- The dash in the mod description no longer shows as garbled text in the mod list.
+
+---
+
+## [3.3.0] (Minecraft 1.21.1) - 2026-09-25
 
 ### 📄 Changed
 

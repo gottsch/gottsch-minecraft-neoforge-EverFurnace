@@ -19,10 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -59,7 +59,7 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
 
         // ── Pre-checks ───────────────────────────────────────────────────────
 
-        if (!ife.callIsLit()) return;
+        if (ife.getLitTime() <= 0) return;
 
         NonNullList<ItemStack> items = ife.getItems();
 
@@ -69,17 +69,23 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
         ItemStack outputStack = items.get(OUTPUT_SLOT);
         if (!outputStack.isEmpty() && outputStack.getCount() == furnace.getMaxStackSize()) return;
 
-        RecipeHolder<?> recipe = ife.getQuickCheck()
-                .getRecipeFor(new SingleRecipeInput(cookStack), level).orElse(null);
-        if (!IEverFurnaceBlockEntityMixin.callCanBurn(level.registryAccess(), recipe,
-                items, furnace.getMaxStackSize(), furnace)) return;
+        SingleRecipeInput recipeInput = new SingleRecipeInput(cookStack);
+        RecipeHolder<? extends AbstractCookingRecipe> recipe = ife.getQuickCheck()
+                .getRecipeFor(recipeInput, level).orElse(null);
+        if (recipe == null) return;
+
+        ItemStack burnResult = recipe.value().assemble(recipeInput);
+        if (!canCook(furnace, items, burnResult)) return;
 
         ItemStack fuelStack = items.get(FUEL_SLOT);
         if (fuelStack.isEmpty()) return;
 
         // ── How much virtual time can we consume? ────────────────────────────
 
-        long totalBurnTimeRemaining = (long)(fuelStack.getCount() - 1) * ife.getLitDuration()
+        // The burn time of the fuel waiting in the slot. getLitDuration() is that of the fuel already burning, which
+        // may be another item, and is only what was left of it in a furnace upgraded from 1.21.1.
+        int burnDuration = ife.callGetBurnDuration(level.fuelValues(), fuelStack);
+        long totalBurnTimeRemaining = (long)(fuelStack.getCount() - 1) * burnDuration
                 + ife.getLitTime();
         long totalCookTimeRemaining = (long)(cookStack.getCount() - 1) * ife.getCookingTotalTime()
                 + (ife.getCookingTotalTime() - ife.getCookingProgress());
@@ -90,11 +96,11 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
 
         // ── Consume fuel ─────────────────────────────────────────────────────
 
-        applyFuelTime(ife, furnace, fuelStack, actualAppliedTime);
+        applyFuelTime(ife, fuelStack, burnDuration, actualAppliedTime);
 
         // ── Advance cooking ──────────────────────────────────────────────────
 
-        CookResult result = applyCookTime(level, furnace, ife, recipe, cookStack, actualAppliedTime);
+        CookResult result = applyCookTime(furnace, ife, recipe, burnResult, actualAppliedTime);
 
         // ── Notification bookkeeping ──────────────────────────────────────────
 
@@ -127,7 +133,7 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
         // ── Mark dirty and sync LIT block state ──────────────────────────────
 
         furnace.setChanged();
-        if (!ife.callIsLit()) {
+        if (ife.getLitTime() <= 0) {
             BlockState state    = level.getBlockState(pos);
             BlockState newState = state.setValue(AbstractFurnaceBlock.LIT, false);
             level.setBlock(pos, newState, 3);
@@ -140,15 +146,23 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
     // -------------------------------------------------------------------------
 
     /**
+     * Whether one more item can be cooked: there is input left, and its result fits in the output slot.
+     * Vanilla's {@code canBurn} only checks the output.
+     */
+    private static boolean canCook(AbstractFurnaceBlockEntity furnace, NonNullList<ItemStack> items, ItemStack burnResult) {
+        return !items.get(INPUT_SLOT).isEmpty() && !burnResult.isEmpty()
+                && IEverFurnaceBlockEntityMixin.callCanBurn(items, furnace.getMaxStackSize(), burnResult);
+    }
+
+    /**
      * Consumes fuel items to cover {@code ticks} of burn time, updating
      * {@code litTime} via the accessor.
      */
     private static void applyFuelTime(IEverFurnaceBlockEntityMixin ife,
-                                      AbstractFurnaceBlockEntity furnace,
                                       ItemStack fuelStack,
+                                      int burnDuration,
                                       long ticks) {
         long totalConsumed = ticks;
-        int  litDuration   = ife.getLitDuration();
 
         if (totalConsumed <= ife.getLitTime()) {
             ife.setLitTime(ife.getLitTime() - (int) totalConsumed);
@@ -156,17 +170,20 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
             totalConsumed -= ife.getLitTime();
             ife.setLitTime(0);
 
-            int wholeItemsNeeded = (int) Math.ceil((double) totalConsumed / litDuration);
+            int wholeItemsNeeded = (int) Math.ceil((double) totalConsumed / burnDuration);
             wholeItemsNeeded = Math.min(wholeItemsNeeded, fuelStack.getCount());
 
-            long ticksCoveredByNewItems = (long) wholeItemsNeeded * litDuration;
+            long ticksCoveredByNewItems = (long) wholeItemsNeeded * burnDuration;
             long leftover               = ticksCoveredByNewItems - totalConsumed;
 
+            // read before shrinking: an empty stack has no remainder
+            ItemStackTemplate remainder = fuelStack.getCraftingRemainder();
             fuelStack.shrink(wholeItemsNeeded);
+            ife.setLitDuration(burnDuration);
 
             if (fuelStack.isEmpty()) {
                 ife.setLitTime(0);
-                ife.getItems().set(FUEL_SLOT, fuelStack.getCraftingRemainingItem());
+                ife.getItems().set(FUEL_SLOT, remainder != null ? remainder.create() : ItemStack.EMPTY);
             } else {
                 ife.setLitTime((int) leftover);
             }
@@ -174,23 +191,20 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
     }
 
     /**
-     * Advances cooking progress by {@code ticks}, calling {@code burn()} for
+     * Advances cooking progress by {@code ticks}, calling vanilla's {@code burn()} for
      * each completed item.
      *
      * @return a {@link CookResult} containing the item count and XP earned
      */
-    private static CookResult applyCookTime(Level level,
-                                            AbstractFurnaceBlockEntity furnace,
+    private static CookResult applyCookTime(AbstractFurnaceBlockEntity furnace,
                                             IEverFurnaceBlockEntityMixin ife,
-                                            RecipeHolder<?> recipe,
-                                            ItemStack cookStack,
+                                            RecipeHolder<? extends AbstractCookingRecipe> recipe,
+                                            ItemStack burnResult,
                                             long ticks) {
         int cookingTotalTime = ife.getCookingTotalTime();
         if (cookingTotalTime <= 0) return new CookResult(0, 0f);
 
-        float xpPerItem = (recipe != null && recipe.value() instanceof AbstractCookingRecipe cookingRecipe)
-                ? cookingRecipe.getExperience()
-                : 0f;
+        float xpPerItem = recipe.value().experience();
 
         int   cooked   = 0;
         float xpEarned = 0f;
@@ -204,27 +218,24 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
             ticks -= ticksToFinishCurrent;
             ife.setCookingProgress(cookingTotalTime);
 
-            if (IEverFurnaceBlockEntityMixin.callBurn(level.registryAccess(), recipe,
-                    items, furnace.getMaxStackSize(), furnace)) {
+            if (canCook(furnace, items, burnResult)) {
+                IEverFurnaceBlockEntityMixin.callBurn(items, items.get(INPUT_SLOT), burnResult);
                 furnace.setRecipeUsed(recipe);
                 cooked++;
                 xpEarned += xpPerItem;
             }
             ife.setCookingProgress(0);
 
-            if (!cookStack.isEmpty() && cookingTotalTime > 0) {
+            if (!items.get(INPUT_SLOT).isEmpty()) {
                 long additionalItems = ticks / cookingTotalTime;
                 long remainder       = ticks % cookingTotalTime;
 
                 for (long i = 0; i < additionalItems; i++) {
-                    if (!IEverFurnaceBlockEntityMixin.callCanBurn(level.registryAccess(), recipe,
-                            items, furnace.getMaxStackSize(), furnace)) break;
-                    if (IEverFurnaceBlockEntityMixin.callBurn(level.registryAccess(), recipe,
-                            items, furnace.getMaxStackSize(), furnace)) {
-                        furnace.setRecipeUsed(recipe);
-                        cooked++;
-                        xpEarned += xpPerItem;
-                    }
+                    if (!canCook(furnace, items, burnResult)) break;
+                    IEverFurnaceBlockEntityMixin.callBurn(items, items.get(INPUT_SLOT), burnResult);
+                    furnace.setRecipeUsed(recipe);
+                    cooked++;
+                    xpEarned += xpPerItem;
                 }
 
                 ife.setCookingProgress((int) remainder);

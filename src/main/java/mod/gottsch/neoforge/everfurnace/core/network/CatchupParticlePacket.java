@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -37,11 +37,11 @@ public record CatchupParticlePacket(BlockPos pos) implements CustomPacketPayload
 
     public static final CustomPacketPayload.Type<CatchupParticlePacket> TYPE =
             new CustomPacketPayload.Type<>(
-                    ResourceLocation.fromNamespaceAndPath(EverFurnace.MODID, "catchup_particle"));
+                    Identifier.fromNamespaceAndPath(EverFurnace.MODID, "catchup_particle"));
 
     /**
      * StreamCodec for encoding/decoding the packet.
-     * NeoForge 1.21.1 play-phase packets use {@link RegistryFriendlyByteBuf}.
+     * Play-phase packets use {@link RegistryFriendlyByteBuf}.
      */
     public static final StreamCodec<RegistryFriendlyByteBuf, CatchupParticlePacket> STREAM_CODEC =
             StreamCodec.composite(
@@ -58,13 +58,13 @@ public record CatchupParticlePacket(BlockPos pos) implements CustomPacketPayload
     /**
      * Packet handler registered with {@code playToClient}.
      *
-     * <p>The runtime {@link FMLEnvironment#dist} check prevents
-     * {@link CatchupParticleHandler} (which is {@code @OnlyIn(CLIENT)}) from
+     * <p>The runtime {@link FMLEnvironment#getDist()} check prevents
+     * {@link CatchupParticleHandler} (which uses client-only classes) from
      * being classloaded on a dedicated server, where this handler is never
      * invoked but the method reference is still captured at registration time.
      */
     public static void handle(CatchupParticlePacket packet, IPayloadContext context) {
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
             CatchupParticleHandler.handle(packet, context);
         }
     }

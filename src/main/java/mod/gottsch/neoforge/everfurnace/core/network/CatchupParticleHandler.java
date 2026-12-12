@@ -18,8 +18,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Random;
@@ -27,7 +25,7 @@ import java.util.Random;
 /**
  * Client-only handler for {@link CatchupParticlePacket}.
  *
- * <p>Isolated into its own {@code @OnlyIn(Dist.CLIENT)} class so the server
+ * <p>Isolated into its own class so the server
  * never attempts to load any client-only classes (Minecraft, ClientLevel, etc.).
  *
  * <p>Handles three visual/audio effects when catch-up completes and at least
@@ -42,7 +40,6 @@ import java.util.Random;
  *
  * @author by Mark Gottschling on 3/31/2026
  */
-@OnlyIn(Dist.CLIENT)
 public class CatchupParticleHandler {
 
     /**

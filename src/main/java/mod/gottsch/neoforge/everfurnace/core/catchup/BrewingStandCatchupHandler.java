@@ -19,8 +19,8 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -128,11 +128,11 @@ public class BrewingStandCatchupHandler implements CookingCatchupHandler {
         }
     }
 
-    /** Mirror vanilla's refuel step: a blaze powder in the fuel slot grants 20 charges. */
+    /** Mirror vanilla's refuel step: one brewing fuel (blaze powder) in the fuel slot grants 20 charges. */
     private static void ensureFuel(IEverFurnaceBrewingStandMixin accessor, NonNullList<ItemStack> items) {
         if (accessor.getFuel() > 0) return;
         ItemStack fuelStack = items.get(FUEL_SLOT);
-        if (fuelStack.is(Items.BLAZE_POWDER)) {
+        if (fuelStack.is(ItemTags.BREWING_FUEL)) {
             accessor.setFuel(FUEL_USES);
             fuelStack.shrink(1);
         }
