@@ -54,7 +54,7 @@ public class EverFurnaceCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("everfurnace")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 
                 // /everfurnace simulate <radius> <ticks>
                 .then(Commands.literal("simulate")
@@ -165,7 +165,7 @@ public class EverFurnaceCommand {
         if (!(be instanceof AbstractFurnaceBlockEntity furnace)) {
             source.sendSuccess(() -> Component.literal(
                     "No furnace block entity at " + pos.toShortString() + " in "
-                    + level.dimension().location())
+                    + level.dimension().identifier())
                     .withStyle(ChatFormatting.YELLOW), false);
             return 0;
         }

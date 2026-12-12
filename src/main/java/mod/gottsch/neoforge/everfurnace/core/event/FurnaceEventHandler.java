@@ -42,6 +42,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  */
 public class FurnaceEventHandler {
 
+    /** in chunks; vanilla's default */
+    private static final int DEFAULT_SIMULATION_DISTANCE = 12;
+
     // -------------------------------------------------------------------------
     // Feature B / F — deliver notification + XP when the player opens a furnace
     // -------------------------------------------------------------------------
@@ -90,7 +93,7 @@ public class FurnaceEventHandler {
         int pending = mixin.everfurnace$getPendingNotification();
         if (pending > 0) {
             player.sendSystemMessage(singleFurnaceMessage(
-                    blockDisplayName(player.serverLevel(), furnace.getBlockPos()), pending));
+                    blockDisplayName(player.level(), furnace.getBlockPos()), pending));
             mixin.everfurnace$setPendingNotification(0);
         }
 
@@ -114,11 +117,16 @@ public class FurnaceEventHandler {
         if (!EverFurnaceConfig.COMMON.notifyOnLogin.get()) return;
         if (!EverFurnaceConfig.COMMON.notifyPlayerOnCatchup.get()) return;
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         int radius = level.getServer().getPlayerList().getSimulationDistance();
+        if (radius <= 0) {
+            // A single-player server is paused until its player has joined, so it hasn't read the setting yet.
+            // Chunks that aren't loaded are skipped below, so too large a radius does no harm.
+            radius = DEFAULT_SIMULATION_DISTANCE;
+        }
 
-        int playerChunkX = player.chunkPosition().x;
-        int playerChunkZ = player.chunkPosition().z;
+        int playerChunkX = player.chunkPosition().x();
+        int playerChunkZ = player.chunkPosition().z();
 
         int furnaceCount = 0;
         int totalCooked  = 0;

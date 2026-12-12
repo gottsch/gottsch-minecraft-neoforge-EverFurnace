@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.entity.CampfireBlockEntity;
  *
  * <p>One instance is registered for {@code BlockEntityType.CAMPFIRE} in
  * {@link mod.gottsch.neoforge.everfurnace.core.EverFurnace}.  Both the regular
- * campfire and soul campfire share that single block entity type in 1.21.1.
+ * campfire and soul campfire share that single block entity type.
  *
  * <p>Rather than re-implementing recipe assembly, item drops, and slot clearing,
  * this handler advances each slot's {@code cookingProgress} up to its

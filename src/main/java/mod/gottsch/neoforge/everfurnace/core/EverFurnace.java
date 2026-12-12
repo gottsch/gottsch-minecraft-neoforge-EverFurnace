@@ -37,8 +37,7 @@ public class EverFurnace {
 
     public EverFurnace(IEventBus modEventBus, ModContainer modContainer) {
 
-        // Register configs via the ModContainer (NeoForge 1.21.1 pattern;
-        // ModLoadingContext#registerConfig was removed in NeoForge 21.0).
+        // Register configs via the ModContainer (ModLoadingContext#registerConfig is gone).
         modContainer.registerConfig(ModConfig.Type.COMMON, EverFurnaceConfig.COMMON_SPEC);
         modContainer.registerConfig(ModConfig.Type.CLIENT, EverFurnaceConfig.CLIENT_SPEC);
 
@@ -58,7 +57,7 @@ public class EverFurnace {
         EverFurnaceApi.registerHandler(BlockEntityType.FURNACE,       furnaceHandler);
         EverFurnaceApi.registerHandler(BlockEntityType.BLAST_FURNACE, furnaceHandler);
         EverFurnaceApi.registerHandler(BlockEntityType.SMOKER,        furnaceHandler);
-        // Both CampfireBlock and SoulCampfireBlock share BlockEntityType.CAMPFIRE in 1.21.1.
+        // Both CampfireBlock and SoulCampfireBlock share BlockEntityType.CAMPFIRE .
         EverFurnaceApi.registerHandler(BlockEntityType.CAMPFIRE, campfireHandler);
         EverFurnaceApi.registerHandler(BlockEntityType.BREWING_STAND, brewingStandHandler);
         // Catch up modded brewing stands that subclass BrewingStandBlockEntity and

@@ -11,17 +11,16 @@ package mod.gottsch.neoforge.everfurnace.core.mixin;
 
 import mod.gottsch.neoforge.everfurnace.api.EverFurnaceApi;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.StackedContentsCompatible;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -71,20 +70,20 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
     // -------------------------------------------------------------------------
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    private void onSave(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        tag.putInt  (NBT_VERSION_TAG,            CURRENT_NBT_VERSION);
-        tag.putLong (LAST_GAME_TIME_TAG,         this.everfurnace$lastGameTime);
-        tag.putInt  (PENDING_NOTIFICATION_TAG,   this.everfurnace$pendingNotification);
-        tag.putLong (LAST_NOTIFICATION_TIME_TAG, this.everfurnace$lastNotificationTime);
-        tag.putFloat(PENDING_XP_TAG,             this.everfurnace$pendingXp);
+    private void onSave(ValueOutput output, CallbackInfo ci) {
+        output.putInt  (NBT_VERSION_TAG,            CURRENT_NBT_VERSION);
+        output.putLong (LAST_GAME_TIME_TAG,         this.everfurnace$lastGameTime);
+        output.putInt  (PENDING_NOTIFICATION_TAG,   this.everfurnace$pendingNotification);
+        output.putLong (LAST_NOTIFICATION_TIME_TAG, this.everfurnace$lastNotificationTime);
+        output.putFloat(PENDING_XP_TAG,             this.everfurnace$pendingXp);
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void onLoad(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        this.everfurnace$lastGameTime         = tag.getLong (LAST_GAME_TIME_TAG);
-        this.everfurnace$pendingNotification  = tag.getInt  (PENDING_NOTIFICATION_TAG);
-        this.everfurnace$lastNotificationTime = tag.getLong (LAST_NOTIFICATION_TIME_TAG);
-        this.everfurnace$pendingXp            = tag.getFloat(PENDING_XP_TAG);
+    private void onLoad(ValueInput input, CallbackInfo ci) {
+        this.everfurnace$lastGameTime         = input.getLongOr(LAST_GAME_TIME_TAG, 0L);
+        this.everfurnace$pendingNotification  = input.getIntOr(PENDING_NOTIFICATION_TAG, 0);
+        this.everfurnace$lastNotificationTime = input.getLongOr(LAST_NOTIFICATION_TIME_TAG, 0L);
+        this.everfurnace$pendingXp            = input.getFloatOr(PENDING_XP_TAG, 0f);
     }
 
     // -------------------------------------------------------------------------
@@ -92,7 +91,7 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
     // -------------------------------------------------------------------------
 
     @Inject(method = "serverTick", at = @At("HEAD"))
-    private static void onTick(Level world, BlockPos pos, BlockState state,
+    private static void onTick(ServerLevel world, BlockPos pos, BlockState state,
                                AbstractFurnaceBlockEntity blockEntity, CallbackInfo ci) {
 
         if (!EverFurnaceApi.isCatchupEnabled()) return;
@@ -112,10 +111,8 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
         deltaTime = Math.min(deltaTime, EverFurnaceApi.getMaxCatchupTicks());
 
         final long finalDelta = deltaTime;
-        if (world instanceof ServerLevel serverLevel) {
-            EverFurnaceApi.findHandler(blockEntity)
-                    .ifPresent(handler -> handler.applyCatchup(blockEntity, finalDelta, serverLevel, pos));
-        }
+        EverFurnaceApi.findHandler(blockEntity)
+                .ifPresent(handler -> handler.applyCatchup(blockEntity, finalDelta, world, pos));
     }
 
     // -------------------------------------------------------------------------

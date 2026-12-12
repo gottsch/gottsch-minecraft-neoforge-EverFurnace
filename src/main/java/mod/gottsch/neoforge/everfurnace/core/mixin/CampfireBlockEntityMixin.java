@@ -11,12 +11,14 @@ package mod.gottsch.neoforge.everfurnace.core.mixin;
 
 import mod.gottsch.neoforge.everfurnace.api.EverFurnaceApi;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.crafting.CampfireCookingRecipe;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -57,14 +59,14 @@ public abstract class CampfireBlockEntityMixin {
     // -------------------------------------------------------------------------
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    private void everfurnace$onSave(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        tag.putInt (NBT_VERSION_TAG,    CURRENT_NBT_VERSION);
-        tag.putLong(LAST_GAME_TIME_TAG, this.everfurnace$lastGameTime);
+    private void everfurnace$onSave(ValueOutput output, CallbackInfo ci) {
+        output.putInt (NBT_VERSION_TAG,    CURRENT_NBT_VERSION);
+        output.putLong(LAST_GAME_TIME_TAG, this.everfurnace$lastGameTime);
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void everfurnace$onLoad(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        this.everfurnace$lastGameTime = tag.getLong(LAST_GAME_TIME_TAG);
+    private void everfurnace$onLoad(ValueInput input, CallbackInfo ci) {
+        this.everfurnace$lastGameTime = input.getLongOr(LAST_GAME_TIME_TAG, 0L);
     }
 
     // -------------------------------------------------------------------------
@@ -72,8 +74,10 @@ public abstract class CampfireBlockEntityMixin {
     // -------------------------------------------------------------------------
 
     @Inject(method = "cookTick", at = @At("HEAD"))
-    private static void everfurnace$onCookTick(Level world, BlockPos pos, BlockState state,
-                                               CampfireBlockEntity blockEntity, CallbackInfo ci) {
+    private static void everfurnace$onCookTick(ServerLevel world, BlockPos pos, BlockState state,
+                                               CampfireBlockEntity blockEntity,
+                                               RecipeManager.CachedCheck<SingleRecipeInput, CampfireCookingRecipe> recipeCache,
+                                               CallbackInfo ci) {
 
         if (!EverFurnaceApi.isCatchupEnabled()) return;
 
@@ -92,9 +96,7 @@ public abstract class CampfireBlockEntityMixin {
         deltaTime = Math.min(deltaTime, EverFurnaceApi.getMaxCatchupTicks());
 
         final long finalDelta = deltaTime;
-        if (world instanceof ServerLevel serverLevel) {
-            EverFurnaceApi.findHandler(blockEntity)
-                    .ifPresent(handler -> handler.applyCatchup(blockEntity, finalDelta, serverLevel, pos));
-        }
+        EverFurnaceApi.findHandler(blockEntity)
+                .ifPresent(handler -> handler.applyCatchup(blockEntity, finalDelta, world, pos));
     }
 }
