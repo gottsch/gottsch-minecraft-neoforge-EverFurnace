@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [3.3.0] (Minecraft 26.1.2) - Unreleased
+## [3.3.0] (Minecraft 26.1.2) - 2026-12-12
 
 Port of 3.3.0 from NeoForge 1.21.1 to NeoForge 26.1.2 (Java 25). Every feature,
 command and config option is the same, and furnaces from a 1.21.1 world keep
