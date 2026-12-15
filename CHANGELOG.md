@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.1] - Unreleased
+
+### 🛠️ Fixed
+
+- Items cooked while you were away no longer pay their XP twice. The furnace gave
+  it when you opened it or logged in, and Minecraft gave it again when you took the items
+  out. Now you get it once, when you take the items out, as with normal cooking.
+- The mod list now tells you when a newer version of EverFurnace is out.
+
+---
+
 ## [3.3.0] - 2026-09-25
 
 ### 📄 Changed

@@ -39,7 +39,4 @@ public interface IEverFurnaceBlockEntity {
 
     long everfurnace$getLastNotificationTime();
     void everfurnace$setLastNotificationTime(long gameTime);
-
-    float everfurnace$getPendingXp();
-    void  everfurnace$setPendingXp(float xp);
 }

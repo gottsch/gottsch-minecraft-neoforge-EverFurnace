@@ -43,7 +43,6 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
     @Unique private static final String LAST_GAME_TIME_TAG          = "everfurnace_lastGameTime";
     @Unique private static final String PENDING_NOTIFICATION_TAG    = "everfurnace_pendingNotification";
     @Unique private static final String LAST_NOTIFICATION_TIME_TAG  = "everfurnace_lastNotificationTime";
-    @Unique private static final String PENDING_XP_TAG              = "everfurnace_pendingXp";
 
     // NBT versioning
     @Unique private static final int    CURRENT_NBT_VERSION         = 2;
@@ -56,7 +55,6 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
     @Unique private long  everfurnace$lastGameTime;
     @Unique private int   everfurnace$pendingNotification;
     @Unique private long  everfurnace$lastNotificationTime;
-    @Unique private float everfurnace$pendingXp;
 
     // -------------------------------------------------------------------------
     // Constructor
@@ -76,7 +74,6 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
         tag.putLong (LAST_GAME_TIME_TAG,         this.everfurnace$lastGameTime);
         tag.putInt  (PENDING_NOTIFICATION_TAG,   this.everfurnace$pendingNotification);
         tag.putLong (LAST_NOTIFICATION_TIME_TAG, this.everfurnace$lastNotificationTime);
-        tag.putFloat(PENDING_XP_TAG,             this.everfurnace$pendingXp);
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
@@ -84,7 +81,6 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
         this.everfurnace$lastGameTime         = tag.getLong (LAST_GAME_TIME_TAG);
         this.everfurnace$pendingNotification  = tag.getInt  (PENDING_NOTIFICATION_TAG);
         this.everfurnace$lastNotificationTime = tag.getLong (LAST_NOTIFICATION_TIME_TAG);
-        this.everfurnace$pendingXp            = tag.getFloat(PENDING_XP_TAG);
     }
 
     // -------------------------------------------------------------------------
@@ -130,7 +126,4 @@ public abstract class EverFurnaceBlockEntityMixin extends BaseContainerBlockEnti
 
     @Unique public long  everfurnace$getLastNotificationTime()       { return this.everfurnace$lastNotificationTime; }
     @Unique public void  everfurnace$setLastNotificationTime(long t) { this.everfurnace$lastNotificationTime = t; }
-
-    @Unique public float everfurnace$getPendingXp()                  { return this.everfurnace$pendingXp; }
-    @Unique public void  everfurnace$setPendingXp(float xp)          { this.everfurnace$pendingXp = xp; }
 }

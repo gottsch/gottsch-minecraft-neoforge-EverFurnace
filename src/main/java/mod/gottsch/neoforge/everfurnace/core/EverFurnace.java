@@ -75,7 +75,7 @@ public class EverFurnace {
         // Register the network payload handler on the mod bus.
         modEventBus.addListener(ModNetwork::onRegisterPayloads);
 
-        // Register game-event listeners (notifications, XP) on the NeoForge game bus.
+        // Register game-event listeners (notifications) on the NeoForge game bus.
         NeoForge.EVENT_BUS.register(FurnaceEventHandler.class);
 
         // Register admin commands (inspect / tick / simulate) on the game bus.

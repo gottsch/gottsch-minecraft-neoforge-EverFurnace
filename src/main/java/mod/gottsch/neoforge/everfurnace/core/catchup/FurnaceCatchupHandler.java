@@ -14,12 +14,10 @@ import mod.gottsch.neoforge.everfurnace.core.config.EverFurnaceConfig;
 import mod.gottsch.neoforge.everfurnace.core.furnace.IEverFurnaceBlockEntity;
 import mod.gottsch.neoforge.everfurnace.core.mixin.IEverFurnaceBlockEntityMixin;
 import mod.gottsch.neoforge.everfurnace.core.network.ModNetwork;
-import mod.gottsch.neoforge.everfurnace.core.util.CookResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
@@ -94,13 +92,13 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
 
         // ── Advance cooking ──────────────────────────────────────────────────
 
-        CookResult result = applyCookTime(level, furnace, ife, recipe, cookStack, actualAppliedTime);
+        int cooked = applyCookTime(level, furnace, ife, recipe, cookStack, actualAppliedTime);
 
         // ── Notification bookkeeping ──────────────────────────────────────────
 
-        if (result.itemsCooked() > 0 && EverFurnaceConfig.COMMON.notifyPlayerOnCatchup.get()) {
+        if (cooked > 0 && EverFurnaceConfig.COMMON.notifyPlayerOnCatchup.get()) {
             mixin.everfurnace$setPendingNotification(
-                    mixin.everfurnace$getPendingNotification() + result.itemsCooked());
+                    mixin.everfurnace$getPendingNotification() + cooked);
 
             long currentGameTime = level.getGameTime();
             long cooldown  = EverFurnaceConfig.COMMON.notificationCooldownTicks.get();
@@ -111,16 +109,9 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
             }
         }
 
-        // ── XP bookkeeping ───────────────────────────────────────────────────
-
-        if (result.xpEarned() > 0f) {
-            mixin.everfurnace$setPendingXp(
-                    mixin.everfurnace$getPendingXp() + result.xpEarned());
-        }
-
         // ── Particle burst ───────────────────────────────────────────────────
 
-        if (result.itemsCooked() > 0) {
+        if (cooked > 0) {
             ModNetwork.sendCatchupParticles(level, pos);
         }
 
@@ -177,23 +168,19 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
      * Advances cooking progress by {@code ticks}, calling {@code burn()} for
      * each completed item.
      *
-     * @return a {@link CookResult} containing the item count and XP earned
+     * @return the number of items cooked. Their XP is recorded by {@code setRecipeUsed()},
+     *         and vanilla pays it when a player takes the output.
      */
-    private static CookResult applyCookTime(Level level,
-                                            AbstractFurnaceBlockEntity furnace,
-                                            IEverFurnaceBlockEntityMixin ife,
-                                            RecipeHolder<?> recipe,
-                                            ItemStack cookStack,
-                                            long ticks) {
+    private static int applyCookTime(Level level,
+                                     AbstractFurnaceBlockEntity furnace,
+                                     IEverFurnaceBlockEntityMixin ife,
+                                     RecipeHolder<?> recipe,
+                                     ItemStack cookStack,
+                                     long ticks) {
         int cookingTotalTime = ife.getCookingTotalTime();
-        if (cookingTotalTime <= 0) return new CookResult(0, 0f);
+        if (cookingTotalTime <= 0) return 0;
 
-        float xpPerItem = (recipe != null && recipe.value() instanceof AbstractCookingRecipe cookingRecipe)
-                ? cookingRecipe.getExperience()
-                : 0f;
-
-        int   cooked   = 0;
-        float xpEarned = 0f;
+        int cooked = 0;
 
         NonNullList<ItemStack> items             = ife.getItems();
         long ticksToFinishCurrent                = cookingTotalTime - ife.getCookingProgress();
@@ -208,7 +195,6 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
                     items, furnace.getMaxStackSize(), furnace)) {
                 furnace.setRecipeUsed(recipe);
                 cooked++;
-                xpEarned += xpPerItem;
             }
             ife.setCookingProgress(0);
 
@@ -223,7 +209,6 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
                             items, furnace.getMaxStackSize(), furnace)) {
                         furnace.setRecipeUsed(recipe);
                         cooked++;
-                        xpEarned += xpPerItem;
                     }
                 }
 
@@ -231,6 +216,6 @@ public class FurnaceCatchupHandler implements CookingCatchupHandler {
             }
         }
 
-        return new CookResult(cooked, xpEarned);
+        return cooked;
     }
 }
