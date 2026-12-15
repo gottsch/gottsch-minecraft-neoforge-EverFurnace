@@ -30,7 +30,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
- * Delivers offline-cooking notifications and pending XP to players.
+ * Delivers offline-cooking notifications to players.
+ *
+ * <p>XP needs nothing here: vanilla pays it when the output is taken.
  *
  * <p>Must be registered on the NeoForge <em>game</em> event bus. In
  * {@code EverFurnace}:
@@ -46,7 +48,7 @@ public class FurnaceEventHandler {
     private static final int DEFAULT_SIMULATION_DISTANCE = 12;
 
     // -------------------------------------------------------------------------
-    // Feature B / F — deliver notification + XP when the player opens a furnace
+    // Feature B — deliver notification when the player opens a furnace
     // -------------------------------------------------------------------------
 
     @SubscribeEvent
@@ -57,7 +59,7 @@ public class FurnaceEventHandler {
         AbstractFurnaceBlockEntity furnace = resolveFurnace(event.getContainer());
         if (furnace == null) return;
 
-        deliverFurnaceRewards(player, furnace);
+        deliverNotification(player, furnace);
     }
 
     /**
@@ -81,29 +83,19 @@ public class FurnaceEventHandler {
     }
 
     /**
-     * Delivers any pending notification and XP for {@code furnace} to
-     * {@code player}, then clears both fields.
+     * Delivers any pending notification for {@code furnace} to {@code player}, then
+     * clears it.
      */
-    public static void deliverFurnaceRewards(ServerPlayer player,
-                                             AbstractFurnaceBlockEntity furnace) {
+    public static void deliverNotification(ServerPlayer player,
+                                           AbstractFurnaceBlockEntity furnace) {
         IEverFurnaceBlockEntity mixin =
                 (IEverFurnaceBlockEntity)(Object) furnace;
 
-        // --- Notification (Feature B) ---
         int pending = mixin.everfurnace$getPendingNotification();
         if (pending > 0) {
             player.sendSystemMessage(singleFurnaceMessage(
                     blockDisplayName(player.level(), furnace.getBlockPos()), pending));
             mixin.everfurnace$setPendingNotification(0);
-        }
-
-        // --- XP (Feature F) ---
-        float pendingXp = mixin.everfurnace$getPendingXp();
-        if (pendingXp > 0f) {
-            int whole = (int) pendingXp;
-            float remainder = pendingXp - whole;
-            if (whole > 0) player.giveExperiencePoints(whole);
-            mixin.everfurnace$setPendingXp(remainder);
         }
     }
 
@@ -153,14 +145,6 @@ public class FurnaceEventHandler {
                     totalCooked += pending;
                     singlePos = furnace.getBlockPos();
                     mixin.everfurnace$setPendingNotification(0);
-
-                    float pendingXp = mixin.everfurnace$getPendingXp();
-                    if (pendingXp > 0f) {
-                        int whole = (int) pendingXp;
-                        float remainder = pendingXp - whole;
-                        if (whole > 0) player.giveExperiencePoints(whole);
-                        mixin.everfurnace$setPendingXp(remainder);
-                    }
                 }
             }
         }

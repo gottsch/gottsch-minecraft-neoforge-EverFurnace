@@ -1,6 +1,8 @@
 package mod.gottsch.neoforge.everfurnace.test;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Dynamic;
+import io.netty.channel.embedded.EmbeddedChannel;
 import mod.gottsch.neoforge.everfurnace.core.EverFurnace;
 import mod.gottsch.neoforge.everfurnace.core.furnace.IEverFurnaceBlockEntity;
 import net.minecraft.SharedConstants;
@@ -15,13 +17,19 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,6 +45,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -44,6 +54,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -73,6 +84,7 @@ public final class CatchupGameTests {
         TESTS.put("furnace_from_1_21_1_keeps_its_fuel", CatchupGameTests::furnaceFrom1211KeepsItsFuel);
         TESTS.put("campfire_cooks", CatchupGameTests::campfireCooks);
         TESTS.put("brewing_stand_brews", CatchupGameTests::brewingStandBrews);
+        TESTS.put("catching_up_pays_the_same_xp_as_cooking", CatchupGameTests::catchingUpPaysTheSameXpAsCooking);
     }
 
     private CatchupGameTests() {}
@@ -153,7 +165,6 @@ public final class CatchupGameTests {
         state.everfurnace$setLastGameTime(1234L);
         state.everfurnace$setPendingNotification(7);
         state.everfurnace$setLastNotificationTime(99L);
-        state.everfurnace$setPendingXp(2.5F);
         CompoundTag tag = furnace.saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertValueEqual(tag.getLongOr(LAST_GAME_TIME, 0L), 1234L, "saved last tick");
 
@@ -163,7 +174,6 @@ public final class CatchupGameTests {
         helper.assertValueEqual(loadedState.everfurnace$getLastGameTime(), 1234L, "last tick");
         helper.assertValueEqual(loadedState.everfurnace$getPendingNotification(), 7, "items to report");
         helper.assertValueEqual(loadedState.everfurnace$getLastNotificationTime(), 99L, "last notification");
-        helper.assertValueEqual(loadedState.everfurnace$getPendingXp(), 2.5F, "XP");
         helper.succeed();
     }
 
@@ -274,6 +284,61 @@ public final class CatchupGameTests {
     private static void brew(GameTestHelper helper, BrewingStandBlockEntity stand) {
         BlockPos pos = stand.getBlockPos();
         BrewingStandBlockEntity.serverTick(helper.getLevel(), pos, helper.getLevel().getBlockState(pos), stand);
+    }
+
+    // -------------------------------------------------------------------------
+    // XP
+    // -------------------------------------------------------------------------
+
+    /** 20 iron ingots are 14 XP, whether or not the furnace was loaded while it cooked them */
+    private static void catchingUpPaysTheSameXpAsCooking(GameTestHelper helper) {
+        // ticked all the way: no game time passes between these ticks, so this is the game's own cooking
+        AbstractFurnaceBlockEntity furnace = litFurnace(helper, Blocks.FURNACE, Items.RAW_IRON, 40, 5);
+        for (int i = 1; i < 4000; i++) {
+            tick(helper, furnace);
+        }
+        assertXpForOutput(helper, furnace, "cooked");
+
+        furnace = litFurnace(helper, Blocks.FURNACE, Items.RAW_IRON, 40, 5);
+        catchUp(helper, furnace, 4000);
+        assertXpForOutput(helper, furnace, "caught up");
+        helper.succeed();
+    }
+
+    /** a new player joins, opens the furnace and shift-clicks its 20 ingots. All XP must come from the orbs that drop. */
+    private static void assertXpForOutput(GameTestHelper helper, AbstractFurnaceBlockEntity furnace, String how) {
+        assertSlot(helper, furnace, 2, Items.IRON_INGOT, 20);
+        ServerPlayer player = joinAt(helper);
+        helper.assertTrue(player.openMenu(furnace).isPresent(), "the furnace should open");
+        helper.assertValueEqual(0, player.totalExperience, how + ": XP for joining and opening");
+        player.containerMenu.clicked(2, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertTrue(furnace.getItem(2).isEmpty(), "the output should be taken");
+        int xp = 0;
+        for (ExperienceOrb orb : helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, player.getBoundingBox().inflate(1))) {
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            orb.saveWithoutId(output);
+            CompoundTag tag = output.buildResult();
+            xp += tag.getShortOr("Value", (short) 0) * tag.getIntOr("Count", 1);
+            orb.discard();
+        }
+        leave(helper, player);
+        helper.assertValueEqual(14, xp, how + ": XP for the output");
+    }
+
+    /** a new player at the furnace, through the same code as a real one, who is also placed before they join */
+    private static ServerPlayer joinAt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-player"), false);
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(POS).above()), 0, 0);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        return player;
+    }
+
+    private static void leave(GameTestHelper helper, ServerPlayer player) {
+        helper.getLevel().getServer().getPlayerList().remove(player);
     }
 
     // -------------------------------------------------------------------------

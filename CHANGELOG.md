@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [3.3.0] (Minecraft 26.1.2) - Unreleased
+## [3.3.1] (Minecraft 26.1.2) - Unreleased
+
+### 🛠️ Fixed
+
+- Items cooked while you were away no longer pay their XP twice. The furnace
+  gave it when you opened it or logged in, and Minecraft gave it again when you
+  took the items out. Now you get it once, when you take the items out, as with
+  normal cooking.
+- The mod list now tells you when a newer version of EverFurnace is out.
+
+---
+
+## [3.3.0] (Minecraft 26.1.2) -2026-12-14
 
 Port of 3.3.0 from NeoForge 1.21.1 to NeoForge 26.1.2 (Java 25). Every feature,
 command and config option is the same, and furnaces from a 1.21.1 world keep
